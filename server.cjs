@@ -72,7 +72,7 @@ function createHub({dataFile = null} = {}) {
   }
   async function api(req,res,url) {
     const route=url.pathname;
-    if(req.method==='GET'&&route==='/api/health') return reply(res,200,{ok:true,version:'0.1.0'});
+    if(req.method==='GET'&&route==='/api/health') return reply(res,200,{ok:true,version:'0.2.0'});
     if(req.method==='POST'&&['/api/rooms','/api/join'].includes(route)) {
       limitJoin(req); const body=await readBody(req); profile(body);
       if(route==='/api/rooms') {

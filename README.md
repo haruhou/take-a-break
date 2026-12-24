@@ -2,7 +2,7 @@
 
 A small pack of desktop dogs for people who work together. A quiet, playful alternative to intrusive workplace notifications. Made for rooms of 5–10 friends or colleagues.
 
-**Status:** 0.1.0 / first MVP. Independent codebase, original pixel-dog art and separate data store. MIT licensed.
+**Status:** 0.2.0 / compact companion MVP. Independent codebase, original pixel-dog art and separate data store. MIT licensed.
 
 ## Features
 
@@ -11,7 +11,7 @@ A small pack of desktop dogs for people who work together. A quiet, playful alte
 - See teammates' online state and set Available, Focus, Meeting or On a break.
 - Send a coffee/lunch invitation, high five, treat, stretch prompt, hello, or a short message.
 - Incoming interactions appear as small speech bubbles; Focus and Meeting block new interactions.
-- Desktop mode: transparent, draggable, always-on-top companion window; open the team view from the dog.
+- Desktop mode: transparent, draggable, always-on-top dog by default. The capsule appears when you hover; message, little interactions and team are the only primary controls. Panels open only when you need them.
 - Local-first: self-host one simple Node hub. No external service, analytics, work-calendar access or private upstream repository.
 
 ## Run locally
@@ -22,7 +22,7 @@ Requires Node.js 22 or newer. The hub and web preview have **zero runtime depend
 npm start
 ```
 
-Open http://127.0.0.1:3210 in a browser. Create a room and use its invite code from a second browser profile/private window to test interaction. A browser pop-up is not a native always-on-top window.
+Open http://127.0.0.1:3210 in a browser. Create a room and use its invite code from a second browser profile/private window to test interaction. The browser shows the same compact companion layout, but is not a native always-on-top desktop window.
 
 ## Desktop app (development)
 
@@ -31,7 +31,7 @@ npm ci
 npm run desktop
 ```
 
-Click **Open desktop pet**. Drag the small top handle to move the floating dog; click its house icon to return to the team room. The desktop app starts a local hub automatically. Use **Change hub** on the welcome screen or **Room settings → Connect to another hub** for shared team use.
+The app opens directly as a small floating dog. Click the dog to pet it, drag the dog to move it, or hover over it to reveal the three-icon control capsule. Right-click the dog (or open Team → Settings) to customize it. Click a control again or press Escape to close its panel. Incoming interactions appear briefly in a speech bubble; click the envelope to see your history. The desktop app starts a local hub automatically. Use **Change hub** on the welcome panel or in settings for shared team use.
 
 Build a native installer for your OS with `npm run dist`. The build workflow can generate unsigned Mac/Windows/Linux artifacts; test signing and organizational installation policy before distribution. For a first macOS/Windows release, use the appropriate platform runner. These are not yet signed or published release binaries.
 

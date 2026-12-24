@@ -1,7 +1,7 @@
 {
   "name": "take-a-break",
   "productName": "Take a break",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A small, self-hosted desktop dog companion for friendly office teams.",
   "license": "MIT",
   "main": "desktop/main.cjs",
