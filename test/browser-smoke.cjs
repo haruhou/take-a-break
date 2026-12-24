@@ -1,0 +1,15 @@
+const {chromium}=require('playwright');
+const {createHub}=require('../server.cjs');
+const assert=require('node:assert/strict');
+(async()=>{const hub=createHub();await new Promise(r=>hub.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+hub.address().port;
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true});
+const context=await browser.newContext({viewport:{width:1280,height:820}});const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.goto(url);
+await p.locator('#name').fill('Alex');await p.locator('#dog-name').fill('Mochi');await p.locator('#room-name').fill('Design Studio');await p.locator('#enter').click();await p.locator('#desk').waitFor({state:'visible'});await p.locator('#settings').click();const code=await p.locator('#hub-code').inputValue();await p.locator('#settings-dialog .close-dialog').click();
+const b=await browser.newContext({viewport:{width:1280,height:820}});const q=await b.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(url+'/?code='+code);await q.locator('#name').fill('Sam');await q.locator('#dog-name').fill('Biscuit');await q.locator('#setup-colors [data-color=sage]').click();await q.locator('#setup-accessories button').filter({hasText:'Tie'}).click();await q.locator('#enter').click();await q.locator('#desk').waitFor({state:'visible'});
+await p.getByRole('button',{name:'Sam, Available'}).waitFor();await p.getByRole('button',{name:'Sam, Available'}).click();await p.getByRole('button',{name:'Coffee?'}).click();await q.locator('#activity').getByText('Coffee?').waitFor();await q.getByRole('button',{name:'Alex, Available'}).click();await q.locator('#message').fill('Meet at 3pm?');await q.locator('#message-form button').click();await p.locator('#activity').getByText('Meet at 3pm?').waitFor();
+await p.locator('#customize').click();await p.locator('#custom-colors [data-color=peach]').click();await p.locator('#custom-accessories button').filter({hasText:'Glasses'}).click();await p.locator('#custom-form button[type=submit]').click();await p.locator('#custom-dialog').waitFor({state:'hidden'});
+await q.getByRole('button',{name:'Focus',exact:true}).click();await p.getByRole('button',{name:'Sam, Focus'}).waitFor();assert.equal(await p.getByRole('button',{name:'Coffee?'}).isDisabled(),true);
+const popPromise=p.waitForEvent('popup');await p.locator('#float').click();const pet=await popPromise;await pet.locator('#companion').waitFor({state:'visible'});assert.equal(await pet.locator('#mini-name').textContent(),'Mochi');await pet.close();
+assert.deepEqual(errors,[]);console.log('PASS: onboarding, two independent browser profiles, coffee invite, message receipt, customization, focus protection, companion window; no page errors.');await browser.close();await new Promise(r=>hub.close(r));
+})().catch(e=>{console.error(e);process.exit(1);});

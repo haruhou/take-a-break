@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Take a break</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+  <main id="onboarding" class="onboarding" hidden>
+    <section class="welcome-art"><div class="brand"><span class="brand-mark">✳</span> Take a break<span class="version">v0.1</span></div>
+      <div class="welcome-visual"><div class="little-bubble">time for a tiny break!</div><canvas id="welcome-dog" class="welcome-dog dog-canvas" width="64" height="64" aria-label="Your desktop dog"></canvas><div class="ground"></div></div>
+      <div class="welcome-copy"><h1>A little company<br>for the workday.</h1><p>Make work a little more human, one paw at a time.</p></div>
+      <div class="welcome-bottom"><span>Made for small teams</span><span>♡</span></div>
+    </section>
+    <section class="setup"><div class="setup-inner"><div class="setup-top"><span class="eyebrow">LET'S GET COMFORTABLE</span><button class="text-button" id="setup-server" hidden>Change hub ↗</button></div><h2>Meet your new desk buddy.</h2>
+      <form id="join-form"><div class="form-grid"><label>Your name<input id="name" maxlength="24" required placeholder="e.g. Alex" autocomplete="nickname"></label><label>Dog's name<input id="dog-name" maxlength="24" required placeholder="e.g. Mochi"></label></div>
+      <label>Coat colour</label><div class="swatches" id="setup-colors"></div>
+      <label>Accessory</label><div class="accessories" id="setup-accessories"></div>
+      <div class="segment"><button type="button" id="create-mode" class="active">Create a room</button><button type="button" id="join-mode">Join a room</button></div>
+      <label id="room-label">Team room name<input id="room-name" maxlength="40" required placeholder="e.g. Design studio"></label><label id="code-label" hidden>Invite code<input id="invite-code" maxlength="12" placeholder="Paste your team's code"></label>
+      <button type="submit" class="primary enter" id="enter">Create my room <span>→</span></button><p id="setup-error" class="error" aria-live="polite"></p>
+      </form><p class="setup-foot">Private rooms · Up to 10 people · No account needed</p></div>
+    </section>
+  </main>
+  <main id="desk" class="desk" hidden>
+    <header class="topbar"><a class="brand" href="/"><span class="brand-mark">✳</span> Take a break<span class="version">v0.1</span></a><div class="top-actions"><span id="connection" class="connection"><i></i> Connecting</span><button id="settings" class="icon-button" aria-label="Settings" title="Settings">⚙</button></div></header>
+    <div class="desk-layout">
+      <aside class="sidebar"><div class="room-heading"><div class="room-icon">⌂</div><div><h2 id="room-title">Team room</h2><span id="member-count">0 / 10 members</span></div></div><button class="invite-button" id="copy-code"><span>Invite a teammate</span><span>＋</span></button>
+      <div class="sidebar-title"><span>OFFICE PUPS</span><span id="online-count">0 online</span></div><div id="roster" class="roster"></div>
+      <div class="sidebar-foot"><span class="tiny-paw">♡</span><div>Small breaks, good company.<br><button class="text-button" id="leave">Leave room</button></div></div></aside>
+      <section class="content"><div class="section-head"><div><p class="eyebrow">YOUR DESK</p><h1 id="greeting">Hello!</h1><p class="sub" id="greeting-sub">How's your workday going?</p></div><button id="float" class="secondary">↗ Open desktop pet</button></div>
+        <div class="desk-hero"><div class="hero-copy"><span class="mood-pill" id="mood-pill"><i></i> Available</span><h2 id="pet-title">Mochi</h2><p id="dog-mood">Ready for a little break.</p><button id="pet-btn" class="small-button">♡ Pet your dog</button></div><div class="hero-art"><div class="sun"></div><div id="pet-bubble" class="pet-bubble" aria-live="polite">woof!</div><canvas class="hero-dog dog-canvas" id="my-dog" width="64" height="64" aria-label="Your dog"></canvas><div class="hero-floor"></div></div><div class="hero-bottom"><span>Desk buddy</span><button id="customize" class="text-button">Customize ↗</button></div></div>
+        <section class="status-area"><div><h3>My status</h3><p>Let your teammates know when you're free.</p></div><div id="statuses" class="status-buttons"></div></section>
+        <div class="lower-grid"><section class="panel interaction-panel"><h3>Take a break together</h3><p id="recipient-caption">Pick a teammate to send a little something.</p><div id="selected-person" class="selected-person" hidden></div><div id="actions" class="actions"></div><form id="message-form" class="message-form"><input id="message" maxlength="140" placeholder="Say something nice…" aria-label="Message"><button type="submit" class="send-btn" aria-label="Send message">↑</button></form><p id="action-notice" class="notice" aria-live="polite"></p></section>
+        <section class="panel activity-panel"><div class="panel-heading"><h3>Little moments</h3><span class="activity-icon">↗</span></div><p>Your sent and received interactions.</p><div id="activity" class="activity"></div></section></div>
+      </section>
+    </div>
+  </main>
+  <main id="companion" class="companion" hidden><div class="pet-handle" title="Drag to move desktop pet">⠿ <span id="mini-name">Desk buddy</span><span id="mini-state"></span></div><div id="mini-bubble" class="mini-bubble" aria-live="polite">hello!</div><canvas id="mini-dog" class="mini-dog dog-canvas" width="64" height="64" aria-label="Desktop dog"></canvas><div class="mini-actions"><button id="mini-pat" title="Pet your dog">♡</button><button id="mini-desk" title="Open team room">⌂</button><button id="mini-close" title="Close pet">×</button></div></main>
+  <dialog id="custom-dialog"><form id="custom-form"><div class="dialog-header"><h2>Customize your buddy</h2><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div><div class="custom-preview"><canvas id="custom-dog" width="64" height="64" class="dog-canvas" aria-label="Dog preview"></canvas></div><div class="form-grid"><label>Your name<input id="custom-name" maxlength="24" required></label><label>Dog's name<input id="custom-dog-name" maxlength="24" required></label></div><label>Coat colour</label><div class="swatches" id="custom-colors"></div><label>Accessory</label><div class="accessories" id="custom-accessories"></div><p id="custom-error" class="error"></p><button class="primary" type="submit">Save changes</button></form></dialog>
+  <dialog id="settings-dialog"><div class="dialog-header"><h2>Room settings</h2><button class="icon-button close-dialog" aria-label="Close">×</button></div><p>Share your hub address and invite code with your teammates.</p><label>Hub address<input id="hub-address" readonly></label><label>Invite code<input id="hub-code" readonly></label><button class="secondary full" id="copy-invite">Copy invite details</button><div id="manage-members"></div><button class="secondary full" id="switch-server" hidden>Connect to another hub</button><button class="danger full" id="settings-leave">Leave room</button></dialog>
+  <dialog id="server-dialog"><form id="server-form"><div class="dialog-header"><h2>Connect to a team hub</h2><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div><p>Use the address provided by your team. Connect only to a trusted hub. A secure HTTPS hub is recommended for shared use.</p><label>Hub address<input id="server-url" type="url" placeholder="https://break.example.com" required></label><p id="server-error" class="error"></p><button class="primary" type="submit">Connect</button></form></dialog>
+  <div id="toast" class="toast" hidden role="status"></div>
+  <script src="/dog.js"></script><script src="/app.js"></script>
+</body></html>

@@ -1,0 +1,55 @@
+{
+  "name": "take-a-break",
+  "productName": "Take a break",
+  "version": "0.1.0",
+  "description": "A small, self-hosted desktop dog companion for friendly office teams.",
+  "license": "MIT",
+  "main": "desktop/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test test/*.test.cjs",
+    "desktop": "electron .",
+    "package": "electron-builder --dir",
+    "dist": "electron-builder",
+    "test:ui": "node test/browser-smoke.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright": "1.62.1"
+  },
+  "build": {
+    "appId": "org.takeabreak.desktop",
+    "productName": "Take a break",
+    "asar": true,
+    "files": [
+      "desktop/**/*",
+      "public/**/*",
+      "server.cjs",
+      "package.json",
+      "LICENSE"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}
