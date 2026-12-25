@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const COLORS = ['biscuit','cream','cocoa','charcoal','peach','sage'];
+const BREEDS = ['teddy','bichon','dachshund','dalmatian','golden','corgi','shiba','beagle','frenchie','shepherd'];
+const ALL_DOGS = 'all';
+const VERSION = require('./package.json').version;
 const ACCESSORIES = ['none','bow','tie','bandana','glasses'];
 const STATUSES = ['available','focus','meeting','break'];
 const ACTIONS = ['coffee','lunch','highfive','pat','stretch','hello','message'];
@@ -21,10 +23,28 @@ function str(value, max, name, required = true) {
   return result;
 }
 function option(value, list, name) { if (!list.includes(value)) fail(400, `Invalid ${name}.`); return value; }
-function profile(body) { return {name:str(body.name,24,'Your name'), dogName:str(body.dogName,24,'Dog name'), color:option(body.color, COLORS,'color'), accessory:option(body.accessory,ACCESSORIES,'accessory')}; }
-function createHub({dataFile = null} = {}) {
+function profile(body) { return {dogName:str(body.dogName,24,'Dog name'), breed:option(body.breed??'teddy',BREEDS,'breed'), accessory:option(body.accessory??'none',ACCESSORIES,'accessory')}; }
+function createHub({dataFile = null,publicUrl = null} = {}) {
+  if(publicUrl){
+    const u=new URL(publicUrl);
+    if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.pathname!=='/'||u.search||u.hash)throw Error('PUBLIC_URL must be a hub origin (http[s]://host:port).');
+    publicUrl=u.origin;
+  }
   let data = { rooms: {} };
   if (dataFile && fs.existsSync(dataFile)) data = JSON.parse(fs.readFileSync(dataFile,'utf8'));
+  // Migrate old profiles without changing session IDs, invite codes or message content.
+  // Legacy usernames and artificial coat colours are no longer used or exposed.
+  let migrated=false;
+  for(const room of Object.values(data.rooms)){
+    for(const m of room.members){
+      if(!BREEDS.includes(m.breed)){m.breed=({westie:'bichon',collie:'shepherd'})[m.breed]||'teddy';migrated=true;}
+      if(!m.dogName){m.dogName=m.name||'Buddy';migrated=true;}
+      if(Object.hasOwn(m,'name')||Object.hasOwn(m,'color')){delete m.name;delete m.color;migrated=true;}
+    }
+    const dogs=new Map(room.members.map(m=>[m.id,m.dogName]));
+    for(const ev of room.events){const from=dogs.get(ev.from),to=dogs.get(ev.to);if(from&&ev.fromName!==from){ev.fromName=from;migrated=true;}if(to&&ev.toName!==to){ev.toName=to;migrated=true;}}
+  }
+  if(migrated)save();
   const lastSeen = new Map();
   const attempts = new Map();
   const lastSent = new Map();
@@ -53,9 +73,24 @@ function createHub({dataFile = null} = {}) {
     }
     fail(401,'Your session has expired. Join again.');
   }
-  function person(m) { const {tokenHash,...safe}=m; return {...safe, online:Date.now()-(lastSeen.get(m.id)||0)<TTL}; }
+  function person(m) { return {id:m.id,dogName:m.dogName,breed:m.breed,accessory:m.accessory,status:m.status,online:Date.now()-(lastSeen.get(m.id)||0)<TTL}; }
+  const busy = m => m.status==='focus'||m.status==='meeting';
+  function eventVisible(ev,memberId) {
+    return ev.from===memberId||ev.to===memberId||(ev.to===ALL_DOGS&&ev.recipientIds?.includes(memberId));
+  }
+  // A broadcast is one event, addressed only to its eligible recipients at
+  // send time. Later joiners do not gain access to historical messages.
+  function eventView(ev) {
+    const {recipientIds,...visible}=ev;
+    return visible;
+  }
   function view(room,user) {
-    return { room:{code:room.code,name:room.name,ownerId:room.ownerId,capacity:LIMIT}, me:person(user), members:room.members.map(person), events:room.events.filter(e=>e.from===user.id||e.to===user.id).slice(-60) };
+    return { room:{code:room.code,name:room.name,ownerId:room.ownerId,capacity:LIMIT,...(publicUrl?{hubUrl:publicUrl}:{})}, me:person(user), members:room.members.map(person), events:room.events.filter(e=>eventVisible(e,user.id)).slice(-60).map(eventView) };
+  }
+  function eraseMembershipEvents(room,memberId){
+    room.events=room.events.filter(e=>e.from!==memberId&&e.to!==memberId);
+    for(const ev of room.events)if(ev.to===ALL_DOGS)ev.recipientIds=(ev.recipientIds||[]).filter(x=>x!==memberId);
+    room.events=room.events.filter(e=>e.to!==ALL_DOGS||e.recipientIds.length);
   }
   function limitJoin(req) {
     const key=req.socket.remoteAddress; const now=Date.now();
@@ -72,7 +107,7 @@ function createHub({dataFile = null} = {}) {
   }
   async function api(req,res,url) {
     const route=url.pathname;
-    if(req.method==='GET'&&route==='/api/health') return reply(res,200,{ok:true,version:'0.2.0'});
+    if(req.method==='GET'&&route==='/api/health') return reply(res,200,{ok:true,version:VERSION,protocol:2});
     if(req.method==='POST'&&['/api/rooms','/api/join'].includes(route)) {
       limitJoin(req); const body=await readBody(req); profile(body);
       if(route==='/api/rooms') {
@@ -89,22 +124,26 @@ function createHub({dataFile = null} = {}) {
     const {room,user}=authorize(req);
     if(req.method==='GET'&&route==='/api/state') return reply(res,200,view(room,user));
     if(req.method==='PATCH'&&route==='/api/profile') {
-      const body=await readBody(req); Object.assign(user,profile({...user,...body}),{status:option(body.status??user.status,STATUSES,'status')}); save(); return reply(res,200,view(room,user));
+      const body=await readBody(req); Object.assign(user,profile({...user,...body}),{status:option(body.status??user.status,STATUSES,'status')}); for(const ev of room.events){if(ev.from===user.id)ev.fromName=user.dogName;if(ev.to===user.id)ev.toName=user.dogName;} save(); return reply(res,200,view(room,user));
     }
     if(req.method==='POST'&&route==='/api/events') {
       const now=Date.now(); const body=await readBody(req);
-      const target=room.members.find(m=>m.id===body.to);
-      if(!target||target.id===user.id)fail(400,'Select another team member.');
-      if(target.status==='focus'||target.status==='meeting')fail(409,`${target.name} is busy. Try again later.`);
+      const broadcast=body.to===ALL_DOGS;
+      const peers=room.members.filter(m=>m.id!==user.id);
+      const target=broadcast?null:peers.find(m=>m.id===body.to);
+      const recipients=broadcast?peers.filter(m=>!busy(m)):[target];
+      if(!broadcast&&!target)fail(400,'Select another team member.');
+      if(!broadcast&&busy(target))fail(409,`${target.dogName} is busy. Try again later.`);
+      if(broadcast&&!recipients.length)fail(409,peers.length?'All other dogs are busy. Try again later.':'Invite someone to your room first.');
       const type=option(body.type,ACTIONS,'interaction');
       const text=type==='message'?str(body.text,140,'Message'):'';
       if(now-(lastSent.get(user.id)||0)<1000)fail(429,'One paw at a time! Wait a second.');
       lastSent.set(user.id,now);
-      const event={id:id(),from:user.id,fromName:user.name,to:target.id,toName:target.name,type,text,at:now};
-      room.events.push(event); room.events=room.events.filter(e=>now-e.at<7*86400000).slice(-600); save(); return reply(res,201,{event});
+      const event={id:id(),from:user.id,fromName:user.dogName,to:broadcast?ALL_DOGS:target.id,toName:broadcast?'All dogs':target.dogName,type,text,at:now,...(broadcast?{recipientIds:recipients.map(m=>m.id),recipientCount:recipients.length,skippedCount:peers.length-recipients.length}:{})};
+      room.events.push(event); room.events=room.events.filter(e=>now-e.at<7*86400000).slice(-600); save(); return reply(res,201,{event:eventView(event)});
     }
     if(req.method==='POST'&&route==='/api/leave') {
-      room.members=room.members.filter(m=>m.id!==user.id); room.events=room.events.filter(e=>e.from!==user.id&&e.to!==user.id); lastSeen.delete(user.id);lastSent.delete(user.id);
+      room.members=room.members.filter(m=>m.id!==user.id); eraseMembershipEvents(room,user.id); lastSeen.delete(user.id);lastSent.delete(user.id);
       if(!room.members.length)delete data.rooms[room.code];
       else if(room.ownerId===user.id)room.ownerId=room.members[0].id;
       save();return reply(res,200,{ok:true});
@@ -112,7 +151,7 @@ function createHub({dataFile = null} = {}) {
     if(req.method==='POST'&&route==='/api/remove') {
       if(room.ownerId!==user.id)fail(403,'Only the room owner can remove a member.');
       const body=await readBody(req), target=room.members.find(m=>m.id===body.memberId&&m.id!==user.id);
-      if(!target)fail(404,'Member not found.'); room.members=room.members.filter(m=>m.id!==target.id); room.events=room.events.filter(e=>e.from!==target.id&&e.to!==target.id); lastSeen.delete(target.id);lastSent.delete(target.id);save();return reply(res,200,view(room,user));
+      if(!target)fail(404,'Member not found.'); room.members=room.members.filter(m=>m.id!==target.id); eraseMembershipEvents(room,target.id); lastSeen.delete(target.id);lastSent.delete(target.id);save();return reply(res,200,view(room,user));
     }
     fail(404,'Not found.');
   }
@@ -125,14 +164,14 @@ function createHub({dataFile = null} = {}) {
         if(origin && new URL(origin).host!==req.headers.host)fail(403,'Cross-origin request denied.');
         return await api(req,res,url);
       }
-      const assets={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/dog.js':'dog.js'};
+      const assets={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/dog.js':'dog.js','/teddy-sprites.png':'teddy-sprites.png','/breeds-a.png':'breeds-a.png','/breeds-b.png':'breeds-b.png','/breeds-c.png':'breeds-c.png'};
       const file=Object.hasOwn(assets,url.pathname)?assets[url.pathname]:null;
       if(req.method!=='GET'||!file)fail(404,'Not found.');
-      const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+      const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png'};
       res.writeHead(200,{'Content-Type':types[path.extname(file)],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",'Referrer-Policy':'no-referrer'}); res.end(fs.readFileSync(path.join(__dirname,'public',file)));
     } catch(err) { if(!res.headersSent)reply(res,err.status||500,{error:err.status?err.message:'Something went wrong on the hub.'}); else res.end(); if(!err.status)console.error(err.message); }
   });
   return server;
 }
-if(require.main===module){const host=process.env.HOST||'127.0.0.1'; const port=Number(process.env.PORT||3210); const dataFile=process.env.DATA_FILE||path.join(__dirname,'.data','rooms.json'); createHub({dataFile}).listen(port,host,()=>console.log(`Take a break hub: http://${host}:${port}`));}
+if(require.main===module){const host=process.env.HOST||'127.0.0.1'; const review=VERSION.includes('-review'); const port=Number(process.env.PORT||(review?3211:3210)); const dataFile=process.env.DATA_FILE||path.join(__dirname,review?'.data-review':'.data','rooms.json'); createHub({dataFile,publicUrl:process.env.PUBLIC_URL}).listen(port,host,()=>console.log(`Take a break hub: http://${host}:${port}`));}
 module.exports={createHub};

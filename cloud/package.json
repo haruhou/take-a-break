@@ -1,0 +1,9 @@
+{
+  "name": "take-a-break-cloud",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev":"wrangler dev --local --config wrangler.jsonc","setup":"node deploy.mjs","test":"node --test cloud.test.mjs"},
+  "devDependencies": {"wrangler":"4.177.0"},
+  "engines":{"node":">=22"}
+}

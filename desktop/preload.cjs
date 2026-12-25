@@ -1,6 +1,6 @@
 const {contextBridge, ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('takeABreak',Object.freeze({
-  setServer:url=>ipcRenderer.invoke('hub:set',url),
+  setServer:(url,code)=>ipcRenderer.invoke('hub:set',url,code),
   resize:height=>ipcRenderer.send('pet:resize',height),
   dragStart:()=>ipcRenderer.send('pet:drag-start'),
   dragMove:(dx,dy)=>ipcRenderer.send('pet:drag-move',dx,dy),

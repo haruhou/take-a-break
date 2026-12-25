@@ -6,3 +6,9 @@ dist/
 .data/
 .DS_Store
 coverage/
+
+.data-review/
+.wrangler/
+.dev.vars*
+cloud/wrangler.deployed.json
+cloud/.cloud-admin-key

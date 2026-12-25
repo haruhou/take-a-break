@@ -2,6 +2,9 @@
 const {app,BrowserWindow,ipcMain,Menu,screen,dialog,clipboard}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {createHub}=require('../server.cjs');
+const {editingMenu,editingContext}=require('./edit-menu.cjs');
+const reviewMode=require('../package.json').version.includes('-review');
+if(reviewMode){const reviewPath=path.join(app.getPath('userData'),'review-v03');fs.mkdirSync(reviewPath,{recursive:true});app.setPath('userData',reviewPath);}
 let pet,hub,localUrl,activeUrl,config,dragOrigin;
 const WIDTH=300, MAX_HEIGHT=590, MIN_HEIGHT=205;
 function loadConfig(){try{return JSON.parse(fs.readFileSync(config,'utf8'));}catch{return {};}}
@@ -13,12 +16,19 @@ function validHub(input){
 async function connect(url){
  const response=await fetch(url+'/api/health',{signal:AbortSignal.timeout(4500),redirect:'error'});
  const body=await response.json();if(!response.ok||body.ok!==true||typeof body.version!=='string')throw Error('This address is not a Take a break hub.');
+ if(body.protocol!==2)throw Error('This hub is running a different version. Ask the administrator to update it.');
 }
 function prefs(){return{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true};}
 function guard(win){
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  for(const event of ['will-navigate','will-redirect'])win.webContents.on(event,(e,target)=>{try{if(new URL(target).origin!==activeUrl)e.preventDefault();}catch{e.preventDefault();}});
  win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+ // Keep the native clipboard actions in trusted, focused editing controls.
+ // A native menu is required for standard Mac keyboard shortcuts.
+ win.webContents.on('context-menu',(_event,params)=>{
+  const template=editingContext(params);
+  if(template)Menu.buildFromTemplate(template).popup({window:win});
+ });
 }
 function fromTrusted(event){try{return pet&&!pet.isDestroyed()&&event.sender===pet.webContents&&new URL(event.senderFrame.url).origin===activeUrl;}catch{return false;}}
 function clampBounds(x,y,w,h){
@@ -41,7 +51,7 @@ function showPet(){
 app.whenReady().then(async()=>{
  config=path.join(app.getPath('userData'),'hub.json');
  hub=createHub({dataFile:path.join(app.getPath('userData'),'rooms.json')});
- await new Promise((resolve,reject)=>{hub.once('error',reject);hub.listen(3210,'127.0.0.1',resolve);}).catch(async err=>{if(err.code!=='EADDRINUSE')throw err;await new Promise(resolve=>hub.listen(0,'127.0.0.1',resolve));});
+ await new Promise((resolve,reject)=>{hub.once('error',reject);hub.listen(reviewMode?3211:3210,'127.0.0.1',resolve);}).catch(async err=>{if(err.code!=='EADDRINUSE')throw err;await new Promise(resolve=>hub.listen(0,'127.0.0.1',resolve));});
  localUrl='http://127.0.0.1:'+hub.address().port;activeUrl=localUrl;
  if(process.env.TAKE_A_BREAK_SERVER||loadConfig().url){try{const url=validHub(process.env.TAKE_A_BREAK_SERVER||loadConfig().url);await connect(url);activeUrl=url;}catch{dialog.showErrorBox('Team hub unavailable','Starting the local hub. Reconnect from the compact pet setup or settings.');}}
  ipcMain.on('pet:resize',(event,height)=>{if(!fromTrusted(event)||!Number.isFinite(height))return;const b=pet.getBounds();const h=Math.max(MIN_HEIGHT,Math.min(MAX_HEIGHT,Math.round(height)));if(Math.abs(b.height-h)>1)pet.setBounds(clampBounds(b.x,b.y,b.width,h));});
@@ -50,14 +60,14 @@ app.whenReady().then(async()=>{
  ipcMain.on('pet:drag-end',event=>{if(fromTrusted(event))dragOrigin=null;});
  ipcMain.on('pet:quit',event=>{if(fromTrusted(event))app.quit();});
  ipcMain.handle('pet:copy',(event,text)=>{if(!fromTrusted(event)||typeof text!=='string'||text.length>1000)throw Error('Invalid clipboard request.');clipboard.writeText(text);return true;});
- ipcMain.handle('hub:set',async(event,input)=>{
+ ipcMain.handle('hub:set',async(event,input,code)=>{
   if(!fromTrusted(event))return{ok:false,error:'Untrusted request.'};
-  try{const next=validHub(input);if(next.startsWith('http:')&&next!==localUrl){
+  try{const next=validHub(input);if(code!==undefined&&(typeof code!=='string'||!/^[A-F0-9]{12}$/.test(code)))throw Error('Invalid invite code.');if(next.startsWith('http:')&&next!==localUrl){
    const result=await dialog.showMessageBox(pet,{type:'warning',buttons:['Cancel','Connect anyway'],defaultId:0,cancelId:0,message:'This hub uses unencrypted HTTP.',detail:'Only connect on a trusted, approved private network. Other people on the network may be able to read messages.'});if(result.response!==1)return{ok:false,error:'Connection cancelled.'};}
-   await connect(next);fs.writeFileSync(config,JSON.stringify({url:next}),{mode:0o600});activeUrl=next;setTimeout(()=>pet?.loadURL(activeUrl),50);return{ok:true};
+   await connect(next);fs.writeFileSync(config,JSON.stringify({url:next}),{mode:0o600});activeUrl=next;const joinUrl=code?next+'/?code='+code:next;setTimeout(()=>pet?.loadURL(joinUrl),50);return{ok:true};
   }catch(err){return{ok:false,error:err.message};}
  });
- const menus=[{label:'Take a break',submenu:[{label:'Show desktop dog',click:showPet},{label:'Team room',click:()=>openPanel('team')},{label:'Customize buddy',click:()=>openPanel('settings')},{label:'Connect to hub',click:()=>openPanel('server')},{type:'separator'},{role:'quit'}]}];
+ const menus=[{label:'Take a break',submenu:[{label:'Show desktop dog',click:showPet},{label:'Team room',click:()=>openPanel('team')},{label:'Customize buddy',click:()=>openPanel('settings')},{label:'Connect to hub',click:()=>openPanel('server')},{type:'separator'},{role:'quit'}]},editingMenu()];
  Menu.setApplicationMenu(Menu.buildFromTemplate(menus));
  showPet();
 }).catch(err=>{dialog.showErrorBox('Could not start Take a break',err.message);app.quit();});
