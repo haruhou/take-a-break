@@ -1,0 +1,152 @@
+name: Publish desktop preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-preview-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      build: ${{ steps.release.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-review\.[0-9]+$ ]]
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft > release.json 2>/dev/null; then
+            if [ "$(jq -r .isDraft release.json)" != "true" ]; then
+              echo "Preview $tag already published; leaving it unchanged."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            cat > notes.md <<'NOTES'
+          A small desktop dog companion for teams of up to ten people per cloud Hub.
+
+          - Ten pixel-dog breeds with front-facing idle and running animations.
+          - Private one-to-one messages, team broadcasts, coffee and lunch invitations and focus mode.
+          - Cloudflare Free self-hosted Hub, local Hub, and native clipboard shortcuts.
+
+          **Download the correct ZIP below.** On Windows, extract the entire folder and open Take a break.exe. On macOS, extract the app and open it. Ask your room owner for the full invite link, then choose Join room. Teammates do not need a Cloudflare account.
+
+          Preview packages are unsigned/not notarized and require real-device testing. Follow company software installation policies. The release does not include any team invitation, personal data, or deployment credentials.
+          NOTES
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Take a break $version" --draft --prerelease --notes-file notes.md
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            asset: windows-x64-portable
+          - os: macos-latest
+            arch: x64
+            asset: mac-intel
+          - os: macos-latest
+            arch: arm64
+            asset: mac-apple-silicon
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Build and zip macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install electron-builder --dir --mac "--$ARCH" --publish never --config.directories.output=dist/preview
+          app="$(find dist/preview -maxdepth 3 -type d -name 'Take a break.app' -print -quit)"
+          test -n "$app"
+          test -f "$app/Contents/Resources/app.asar"
+          mkdir -p release-assets
+          # Use ditto to preserve macOS framework links and app bundle structure.
+          ditto -c -k --sequesterRsrc --keepParent "$app" "release-assets/take-a-break-v$VERSION-$ASSET.zip"
+      - name: Build and zip Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npx --no-install electron-builder --dir --win --x64 --publish never --config.directories.output=dist/preview
+          if ($LASTEXITCODE -ne 0) { throw 'Electron builder failed' }
+          $folder = Get-ChildItem -Path dist/preview -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Take a break.exe') } | Select-Object -First 1
+          if (!$folder) { throw 'Windows application not found' }
+          if (!(Test-Path (Join-Path $folder.FullName 'resources/app.asar'))) { throw 'App ASAR missing' }
+          New-Item -ItemType Directory -Path release-assets -Force | Out-Null
+          Compress-Archive -Path (Join-Path $folder.FullName '*') -DestinationPath "release-assets/take-a-break-v$env:VERSION-$env:ASSET.zip"
+      - name: Upload ZIP to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          file="release-assets/take-a-break-v$VERSION-$ASSET.zip"
+          test -s "$file"
+          gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Verify all three files and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft > release.json
+          test "$(jq -r .isDraft release.json)" = true
+          for platform in windows-x64-portable mac-intel mac-apple-silicon; do
+            name="take-a-break-v$VERSION-$platform.zip"
+            jq -e --arg n "$name" '.assets | any(.name == $n and .size > 1000000)' release.json > /dev/null
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
