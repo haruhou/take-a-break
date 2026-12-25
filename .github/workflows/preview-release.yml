@@ -2,7 +2,7 @@ name: Publish desktop preview
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/preview-release.yml']
+    paths: ['package.json', '.github/workflows/preview-release.yml']
   workflow_dispatch:
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
 
           - Ten pixel-dog breeds with front-facing idle and running animations.
           - Private one-to-one messages, team broadcasts, coffee and lunch invitations and focus mode.
-          - Cloudflare Free self-hosted Hub, local Hub, and native clipboard shortcuts.
+          - Cloudflare Free self-hosted Hub, local Hub, native clipboard shortcuts, and Chromium-based hub connection with a 30-second timeout.
 
           **Download the correct ZIP below.** On Windows, extract the entire folder and open Take a break.exe. On macOS, extract the app and open it. Ask your room owner for the full invite link, then choose Join room. Teammates do not need a Cloudflare account.
 
@@ -93,6 +93,8 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+      - name: Check slow hub connection in Electron
+        run: npm run test:desktop-network
       - name: Build and zip macOS app
         if: runner.os == 'macOS'
         shell: bash

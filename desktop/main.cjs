@@ -1,22 +1,17 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,Menu,screen,dialog,clipboard}=require('electron');
+const {app,BrowserWindow,ipcMain,Menu,screen,dialog,clipboard,session}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {createHub}=require('../server.cjs');
 const {editingMenu,editingContext}=require('./edit-menu.cjs');
+const {validHub,checkHub}=require('./hub-connection.cjs');
 const reviewMode=require('../package.json').version.includes('-review');
 if(reviewMode){const reviewPath=path.join(app.getPath('userData'),'review-v03');fs.mkdirSync(reviewPath,{recursive:true});app.setPath('userData',reviewPath);}
-let pet,hub,localUrl,activeUrl,config,dragOrigin;
+let pet,hub,localUrl,activeUrl,config,dragOrigin,hubConnecting=false;
 const WIDTH=300, MAX_HEIGHT=590, MIN_HEIGHT=205;
 function loadConfig(){try{return JSON.parse(fs.readFileSync(config,'utf8'));}catch{return {};}}
-function validHub(input){
- if(typeof input!=='string'||input.length>300)throw Error('Invalid hub address.');
- const url=new URL(input);if(url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw Error('Enter only the hub origin (no path or credentials).');
- if(url.protocol!=='https:'&&url.protocol!=='http:')throw Error('Use HTTPS or HTTP.');return url.origin;
-}
-async function connect(url){
- const response=await fetch(url+'/api/health',{signal:AbortSignal.timeout(4500),redirect:'error'});
- const body=await response.json();if(!response.ok||body.ok!==true||typeof body.version!=='string')throw Error('This address is not a Take a break hub.');
- if(body.protocol!==2)throw Error('This hub is running a different version. Ask the administrator to update it.');
+// Match BrowserWindow's Chromium network stack, OS proxy and DNS behavior.
+function connect(url){
+ return checkHub(url,(input,options)=>session.defaultSession.fetch(input,options));
 }
 function prefs(){return{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true};}
 function guard(win){
@@ -62,10 +57,12 @@ app.whenReady().then(async()=>{
  ipcMain.handle('pet:copy',(event,text)=>{if(!fromTrusted(event)||typeof text!=='string'||text.length>1000)throw Error('Invalid clipboard request.');clipboard.writeText(text);return true;});
  ipcMain.handle('hub:set',async(event,input,code)=>{
   if(!fromTrusted(event))return{ok:false,error:'Untrusted request.'};
+  if(hubConnecting)return{ok:false,error:'A hub connection is already in progress.'};
+  hubConnecting=true;
   try{const next=validHub(input);if(code!==undefined&&(typeof code!=='string'||!/^[A-F0-9]{12}$/.test(code)))throw Error('Invalid invite code.');if(next.startsWith('http:')&&next!==localUrl){
    const result=await dialog.showMessageBox(pet,{type:'warning',buttons:['Cancel','Connect anyway'],defaultId:0,cancelId:0,message:'This hub uses unencrypted HTTP.',detail:'Only connect on a trusted, approved private network. Other people on the network may be able to read messages.'});if(result.response!==1)return{ok:false,error:'Connection cancelled.'};}
    await connect(next);fs.writeFileSync(config,JSON.stringify({url:next}),{mode:0o600});activeUrl=next;const joinUrl=code?next+'/?code='+code:next;setTimeout(()=>pet?.loadURL(joinUrl),50);return{ok:true};
-  }catch(err){return{ok:false,error:err.message};}
+  }catch(err){return{ok:false,error:err.message};}finally{hubConnecting=false;}
  });
  const menus=[{label:'Take a break',submenu:[{label:'Show desktop dog',click:showPet},{label:'Team room',click:()=>openPanel('team')},{label:'Customize buddy',click:()=>openPanel('settings')},{label:'Connect to hub',click:()=>openPanel('server')},{type:'separator'},{role:'quit'}]},editingMenu()];
  Menu.setApplicationMenu(Menu.buildFromTemplate(menus));

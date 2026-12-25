@@ -114,14 +114,14 @@ function renderSetup(){
    if(mode==='join'){
     const invite=parseInvite(signup.code);
     if(invite.origin!==location.origin){
-     if(desktop){const result=await desktop.setServer(invite.origin,invite.code);if(!result.ok)throw Error(result.error);return;}
+     if(desktop){b.textContent='Connecting…';notice('Checking your team hub. This may take up to 30 seconds.');const result=await desktop.setServer(invite.origin,invite.code);if(!result.ok)throw Error(result.error);return;}
      if(!confirm('Open the team hub at '+invite.origin+'?'))return;
      location.assign(invite.origin+'/?code='+invite.code);return;
     }
     body.code=invite.code;
    }
    const result=await api(mode==='create'?'rooms':'join',{method:'POST',auth:false,body});token=result.token;creationKey='';delete result.token;localStorage.setItem(TOKEN,token);acceptState(result);showPanel('');showTip('Hello, '+result.me.dogName+'!');startPolling();
-  }catch(err){notice(err.message,true);}finally{busy=false;b.disabled=false;}};
+  }catch(err){notice(err.message,true);}finally{busy=false;b.disabled=false;b.textContent=mode==='create'?'Create room':'Join room';}};
  content.append(form,e('p','muted','Private invite-only room · Up to 10 people'));
 }
 function targetPicker(){
@@ -203,7 +203,7 @@ function renderManage(){
 function renderServer(){
  title('Connect to hub',[button('Back','bare',()=>showPanel(state?'settings':'setup'))]);content.append(e('p','intro','Enter your team’s trusted hub address.'));
  const form=e('form'),input=addField(form,'Hub address',{type:'url',value:location.origin,required:true,placeholder:'https://your-hub.example'}),b=e('button','primary full','Connect');b.type='submit';form.append(b);
- form.onsubmit=async ev=>{ev.preventDefault();b.disabled=true;try{const result=await desktop.setServer(input.value);if(!result.ok)notice(result.error,true);}catch(err){notice(err.message,true);}finally{b.disabled=false;}};content.append(form,e('p','muted','Use HTTPS on shared networks.'));
+ form.onsubmit=async ev=>{ev.preventDefault();if(b.disabled)return;const address=input.value;b.disabled=input.disabled=true;b.textContent='Connecting…';notice('Checking your team hub. This may take up to 30 seconds.');try{const result=await desktop.setServer(address);if(!result.ok){notice(result.error,true);}else{notice('Connected. Opening your team hub…');}}catch(err){notice(err.message,true);}finally{b.disabled=input.disabled=false;b.textContent='Connect';}};content.append(form,e('p','muted','Use HTTPS on shared networks.'));
 }
 async function leave(){if(!confirm('Leave this team room? Your membership and interactions will be removed.'))return;try{await api('leave',{method:'POST'});clearSession();}catch(err){notice(err.message,true);}}
 $('message-button').onclick=()=>toggle('message');$('action-button').onclick=()=>toggle('actions');$('team-button').onclick=()=>toggle('team');$('dismiss').onclick=()=>showPanel('');$('inbox').onclick=()=>showPanel('history');

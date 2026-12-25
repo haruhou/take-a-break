@@ -1,7 +1,7 @@
 {
   "name": "take-a-break",
   "productName": "Take a break",
-  "version": "0.3.0-review.3",
+  "version": "0.3.0-review.4",
   "description": "A small, self-hosted desktop dog companion for friendly office teams.",
   "license": "MIT",
   "main": "desktop/main.cjs",
@@ -12,7 +12,8 @@
     "desktop": "electron .",
     "package": "electron-builder --dir",
     "dist": "electron-builder",
-    "test:ui": "node test/browser-smoke.cjs"
+    "test:ui": "node test/browser-smoke.cjs",
+    "test:desktop-network": "electron test/electron-network-smoke.cjs"
   },
   "engines": {
     "node": ">=22"
