@@ -2,17 +2,17 @@
 
 A small pack of desktop dogs for people who work together. A quiet, playful alternative to intrusive workplace notifications. Made for rooms of 5–10 friends or colleagues.
 
-**Version:** 0.3.0-review.3 (preview). MIT licensed. A standalone desktop companion with ten pixel-art dog breeds and its own team hub.
+**Version:** 0.3.0-review.4 (preview). MIT licensed. A standalone desktop companion with ten pixel-art dog breeds and its own team hub.
 
 ## Downloads
 
-Download the **[v0.3.0-review.3 preview](https://github.com/haruhou/take-a-break/releases/tag/v0.3.0-review.3)** for your device. No GitHub account is required for these public release assets.
+Download the **[v0.3.0-review.4 preview](https://github.com/haruhou/take-a-break/releases/tag/v0.3.0-review.4)** for your device. No GitHub account is required for these public release assets.
 
 | Platform | Download | How to open |
 | --- | --- | --- |
-| Windows (Intel / AMD 64-bit) | [Windows x64 ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-windows-x64-portable.zip) | Extract the entire folder, then open `Take a break.exe`. |
-| macOS (Apple Silicon) | [Mac Apple Silicon ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-mac-apple-silicon.zip) | Extract and open `Take a break.app`. |
-| macOS (Intel) | [Mac Intel ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-mac-intel.zip) | Extract and open `Take a break.app`. |
+| Windows (Intel / AMD 64-bit) | [Windows x64 ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.4/take-a-break-v0.3.0-review.4-windows-x64-portable.zip) | Extract the entire folder, then open `Take a break.exe`. |
+| macOS (Apple Silicon) | [Mac Apple Silicon ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.4/take-a-break-v0.3.0-review.4-mac-apple-silicon.zip) | Extract and open `Take a break.app`. |
+| macOS (Intel) | [Mac Intel ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.4/take-a-break-v0.3.0-review.4-mac-intel.zip) | Extract and open `Take a break.app`. |
 
 These preview builds are unsigned and not notarized. Follow your organization's software installation and security policies. Download the correct architecture and quit any earlier version before launching.
 
