@@ -6,13 +6,13 @@ A small pack of desktop dogs for people who work together. A quiet, playful alte
 
 ## Downloads
 
-Get the latest test version from [GitHub Releases](https://github.com/haruhou/take-a-break/releases).
+Download the **[v0.3.0-review.3 preview](https://github.com/haruhou/take-a-break/releases/tag/v0.3.0-review.3)** for your device. No GitHub account is required for these public release assets.
 
-| Platform | Package |
-| --- | --- |
-| Windows (Intel / AMD 64-bit) | Portable ZIP; extract the entire folder and open `Take a break.exe`. |
-| macOS (Apple Silicon) | ZIP; extract and open `Take a break.app`. |
-| macOS (Intel) | ZIP; extract and open `Take a break.app`. |
+| Platform | Download | How to open |
+| --- | --- | --- |
+| Windows (Intel / AMD 64-bit) | [Windows x64 ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-windows-x64-portable.zip) | Extract the entire folder, then open `Take a break.exe`. |
+| macOS (Apple Silicon) | [Mac Apple Silicon ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-mac-apple-silicon.zip) | Extract and open `Take a break.app`. |
+| macOS (Intel) | [Mac Intel ZIP](https://github.com/haruhou/take-a-break/releases/download/v0.3.0-review.3/take-a-break-v0.3.0-review.3-mac-intel.zip) | Extract and open `Take a break.app`. |
 
 These preview builds are unsigned and not notarized. Follow your organization's software installation and security policies. Download the correct architecture and quit any earlier version before launching.
 
